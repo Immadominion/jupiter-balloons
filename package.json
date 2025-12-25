@@ -1,0 +1,14 @@
+{
+    "name": "jupiter-balloons",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Jupiter Balloons - A fun balloon popping game with hand tracking",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview"
+    },
+    "devDependencies": {
+        "vite": "^5.0.0"
+    }
+}

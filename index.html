@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>Jupiter Balloons - Pop & Score!</title>
+
+    <meta name="description" content="Jupiter Balloons - A fun balloon popping mobile game!">
+    <meta name="theme-color" content="#1a1a2e">
+
+    <!-- Prevent zoom on iOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Nunito:wght@400;700;900&display=swap"
+        rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Nunito', sans-serif;
+            background: #0a0a1a;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(180deg, #0f0f23 0%, #1a1a3e 50%, #2d1b4e 100%);
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 450px;
+            max-height: 100%;
+            overflow: hidden;
+        }
+
+        @media (min-width: 768px) {
+            #game-wrapper {
+                max-height: 800px;
+                border-radius: 24px;
+                box-shadow: 0 0 60px rgba(200, 163, 255, 0.3);
+            }
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .hud-left,
+        .hud-right {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .hud-right {
+            align-items: flex-end;
+        }
+
+        .score-display {
+            font-family: 'Orbitron', monospace;
+            font-size: 28px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 20px rgba(200, 163, 255, 0.8);
+        }
+
+        .lives-display {
+            font-size: 18px;
+            letter-spacing: 2px;
+        }
+
+        .combo-display {
+            font-family: 'Orbitron', monospace;
+            font-size: 16px;
+            font-weight: 700;
+            color: #FFE66D;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.2s ease;
+        }
+
+        .combo-display.active {
+            opacity: 1;
+            transform: scale(1);
+            animation: pulse 0.3s ease;
+        }
+
+        @keyframes pulse {
+            50% {
+                transform: scale(1.2);
+            }
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 16px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #c8a3ff 0%, #8b5cf6 100%);
+            color: #fff;
+            box-shadow: 0 4px 20px rgba(139, 92, 246, 0.4);
+        }
+
+        .btn-primary:hover,
+        .btn-primary:active {
+            transform: scale(1.05);
+            box-shadow: 0 6px 30px rgba(139, 92, 246, 0.6);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-icon {
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border-radius: 50%;
+            font-size: 20px;
+        }
+
+        /* Menu Screen */
+        #menu-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(180deg, rgba(15, 15, 35, 0.95) 0%, rgba(26, 26, 62, 0.95) 100%);
+            z-index: 100;
+            padding: 40px 20px;
+            gap: 25px;
+        }
+
+        #menu-screen.hidden {
+            display: none;
+        }
+
+        .menu-logo {
+            width: 100px;
+            height: auto;
+            filter: drop-shadow(0 0 30px rgba(200, 163, 255, 0.5));
+        }
+
+        .menu-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 28px;
+            font-weight: 900;
+            color: #fff;
+            text-align: center;
+            text-shadow: 0 0 30px rgba(200, 163, 255, 0.6);
+            line-height: 1.3;
+        }
+
+        .menu-subtitle {
+            font-size: 15px;
+            color: rgba(255, 255, 255, 0.7);
+            text-align: center;
+            max-width: 280px;
+            line-height: 1.5;
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+            max-width: 280px;
+        }
+
+        .menu-instructions {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .menu-instructions strong {
+            color: #c8a3ff;
+        }
+
+        /* Game Over Screen */
+        #gameover-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(180deg, rgba(15, 15, 35, 0.98) 0%, rgba(26, 26, 62, 0.98) 100%);
+            z-index: 100;
+            padding: 40px 20px;
+            gap: 20px;
+        }
+
+        #gameover-screen.hidden {
+            display: none;
+        }
+
+        .gameover-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 32px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 30px rgba(200, 163, 255, 0.6);
+        }
+
+        .gameover-score {
+            font-family: 'Orbitron', monospace;
+            font-size: 56px;
+            font-weight: 900;
+            color: #c8a3ff;
+            text-shadow: 0 0 40px rgba(200, 163, 255, 0.8);
+        }
+
+        .gameover-stats {
+            display: flex;
+            gap: 30px;
+            margin: 10px 0;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-family: 'Orbitron', monospace;
+            font-size: 24px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            text-transform: uppercase;
+        }
+
+        /* Settings Panel */
+        #settings-panel {
+            position: absolute;
+            top: 0;
+            right: -300px;
+            width: 280px;
+            height: 100%;
+            background: rgba(15, 15, 35, 0.98);
+            border-left: 1px solid rgba(200, 163, 255, 0.2);
+            z-index: 150;
+            padding: 20px;
+            transition: right 0.3s ease;
+            overflow-y: auto;
+        }
+
+        #settings-panel.open {
+            right: 0;
+        }
+
+        .settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .settings-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 18px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .settings-close {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .setting-group {
+            margin-bottom: 20px;
+        }
+
+        .setting-label {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .setting-slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .setting-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #c8a3ff 0%, #8b5cf6 100%);
+            cursor: pointer;
+        }
+
+        .setting-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 28px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 28px;
+            transition: 0.3s;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 3px;
+            bottom: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+
+        .toggle-switch input:checked+.toggle-slider {
+            background: linear-gradient(135deg, #c8a3ff 0%, #8b5cf6 100%);
+        }
+
+        .toggle-switch input:checked+.toggle-slider:before {
+            transform: translateX(22px);
+        }
+
+        /* Powered by Jupiter */
+        .powered-by {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 0.6;
+            z-index: 5;
+        }
+
+        .powered-by img {
+            height: 20px;
+            width: auto;
+        }
+
+        /* Loading */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0a1a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            gap: 20px;
+        }
+
+        #loading.hidden {
+            display: none;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(200, 163, 255, 0.2);
+            border-top-color: #c8a3ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            font-family: 'Orbitron', monospace;
+            color: #c8a3ff;
+            font-size: 14px;
+        }
+
+        /* Balloon emoji for decoration */
+        .balloon-emoji {
+            font-size: 48px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-10px);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Loading Screen -->
+    <div id="loading">
+        <img src="/jupiter/logo-bright.svg" alt="Jupiter" class="menu-logo" onerror="this.style.display='none'">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Loading...</div>
+    </div>
+
+    <div id="game-container">
+        <div id="game-wrapper">
+            <!-- Main Game Canvas -->
+            <canvas id="game-canvas"></canvas>
+
+            <!-- HUD -->
+            <div id="hud">
+                <div class="hud-left">
+                    <div class="score-display" id="score">0</div>
+                    <div class="lives-display" id="lives">❤️❤️❤️❤️❤️</div>
+                    <div class="combo-display" id="combo">x2 COMBO!</div>
+                </div>
+                <div class="hud-right">
+                    <button class="btn btn-icon btn-secondary" id="settings-btn">⚙️</button>
+                </div>
+            </div>
+
+            <!-- Menu Screen -->
+            <div id="menu-screen">
+                <img src="/jupiter/logo-bright.svg" alt="Jupiter" class="menu-logo" onerror="this.style.display='none'">
+                <div class="balloon-emoji">🎈</div>
+                <h1 class="menu-title">JUPITER<br>BALLOONS</h1>
+                <p class="menu-subtitle">Tap the balloons to pop them! Don't let them escape!</p>
+
+                <div class="menu-instructions">
+                    <strong>👆 Tap</strong> on balloons to pop them<br>
+                    <strong>🔥 Combo</strong> for bonus points<br>
+                    <strong>💔 5 misses</strong> and it's game over!
+                </div>
+
+                <div class="menu-buttons">
+                    <button class="btn btn-primary" id="start-btn">🎮 START GAME</button>
+                </div>
+            </div>
+
+            <!-- Game Over Screen -->
+            <div id="gameover-screen" class="hidden">
+                <h1 class="gameover-title">GAME OVER</h1>
+                <div class="gameover-score" id="final-score">0</div>
+                <div class="gameover-stats">
+                    <div class="stat">
+                        <div class="stat-value" id="stat-popped">0</div>
+                        <div class="stat-label">Popped</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="stat-missed">0</div>
+                        <div class="stat-label">Missed</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="stat-combo">0</div>
+                        <div class="stat-label">Best Combo</div>
+                    </div>
+                </div>
+                <div class="menu-buttons">
+                    <button class="btn btn-primary" id="restart-btn">🔄 PLAY AGAIN</button>
+                    <button class="btn btn-secondary" id="menu-btn">🏠 MENU</button>
+                </div>
+            </div>
+
+            <!-- Settings Panel -->
+            <div id="settings-panel">
+                <div class="settings-header">
+                    <h2 class="settings-title">⚙️ Settings</h2>
+                    <button class="settings-close" id="settings-close">✕</button>
+                </div>
+
+                <div class="setting-group">
+                    <label class="setting-label">🎈 Spawn Rate</label>
+                    <input type="range" class="setting-slider" id="spawn-rate" min="0.5" max="2" step="0.1" value="1">
+                </div>
+
+                <div class="setting-group">
+                    <label class="setting-label">⚡ Difficulty</label>
+                    <input type="range" class="setting-slider" id="difficulty" min="1" max="3" step="1" value="1">
+                </div>
+
+                <div class="setting-toggle">
+                    <span class="setting-label">🔊 Sound Effects</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="sound-toggle" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-toggle">
+                    <span class="setting-label">🎵 Music</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="music-toggle" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-toggle">
+                    <span class="setting-label">📳 Screen Shake</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="shake-toggle" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Powered by Jupiter -->
+            <div class="powered-by">
+                <img src="/jupiter/poweredbyjupiter-bright.svg" alt="Powered by Jupiter"
+                    onerror="this.parentElement.style.display='none'">
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./game.js"></script>
+</body>
+
+</html>
